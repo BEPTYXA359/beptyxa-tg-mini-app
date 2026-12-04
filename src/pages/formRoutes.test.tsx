@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -60,6 +60,18 @@ const subscription = {
   createdAt: '2026-01-01T00:00:00.000Z',
   createdBy: 1,
   creatorFirstName: 'User',
+};
+
+const birthday = {
+  ...reminder,
+  _id: 'birthday-1',
+  kind: 'birthday' as const,
+  frequency: 'yearly' as const,
+  message: 'Мама',
+  personName: 'Мама',
+  date: '1962-05-15',
+  birthYear: 1962,
+  remindDaysBefore: [3, 1],
 };
 
 const renderPage = (initialPath: string, basePath: string, page: ReactNode) => {
@@ -200,5 +212,71 @@ describe('entity form routes', () => {
         { params: { chatId: 1 } },
       );
     });
+  });
+
+  it('edits a birthday reminder and sends the yearly fields with PUT', async () => {
+    apiGet.mockResolvedValue({ data: [birthday] });
+    const user = userEvent.setup();
+    renderPage('/reminders/birthday-1/edit', '/reminders', <ReminderFormPage />);
+
+    expect(await screen.findByDisplayValue('Мама')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('1962-05-15')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('09:00')).toBeInTheDocument();
+    // снятый тумблер возраста убирает birthYear из запроса
+    await user.click(screen.getByText('Показывать возраст'));
+    await user.click(screen.getByRole('button', { name: 'Сохранить изменения' }));
+
+    await waitFor(() => {
+      expect(apiPut).toHaveBeenCalledWith(
+        '/reminders/birthday-1',
+        expect.objectContaining({
+          kind: 'birthday',
+          frequency: 'yearly',
+          date: '1962-05-15',
+          personName: 'Мама',
+          remindDaysBefore: [3, 1],
+          time: '09:00',
+        }),
+        { params: { chatId: 1 } },
+      );
+    });
+    const body = apiPut.mock.calls[0][1] as { birthYear?: number };
+    expect(body.birthYear).toBeUndefined();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('creates a birthday reminder with yearly fields via POST', async () => {
+    apiGet.mockResolvedValue({ data: [] });
+    const user = userEvent.setup();
+    const { container } = renderPage('/reminders/new', '/reminders', <ReminderFormPage />);
+
+    expect(await screen.findByPlaceholderText('Введите текст сообщения...')).toBeInTheDocument();
+
+    // тип «День рождения»: периодичность становится ежегодной, время — только ЧЧ:ММ
+    await user.click(screen.getAllByRole('combobox')[0]);
+    await user.click(await screen.findByRole('option', { name: 'День рождения' }));
+
+    await user.type(await screen.findByPlaceholderText('Мама, Маша, Серёга…'), 'Мама');
+    const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: '1962-05-15' } });
+    await user.click(screen.getByRole('button', { name: 'За 3 дня' }));
+    await user.click(screen.getByRole('button', { name: 'Создать' }));
+
+    const clockTime: unknown = expect.stringMatching(/^\d{2}:\d{2}$/);
+    await waitFor(() => {
+      expect(apiPost).toHaveBeenCalledWith(
+        '/reminders',
+        expect.objectContaining({
+          kind: 'birthday',
+          frequency: 'yearly',
+          personName: 'Мама',
+          date: '1962-05-15',
+          remindDaysBefore: [3],
+          time: clockTime,
+        }),
+        { params: { chatId: 1 } },
+      );
+    });
+    expect(apiPut).not.toHaveBeenCalled();
   });
 });

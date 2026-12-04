@@ -20,4 +20,14 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
+// выпадающие списки VKUI (CustomSelect, Popper) при открытии подписываются на ResizeObserver,
+// которого в jsdom нет
+if (typeof window.ResizeObserver === 'undefined') {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 afterEach(cleanup);

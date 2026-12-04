@@ -8,9 +8,10 @@ import {
   SimpleCell,
   Button,
 } from '@vkontakte/vkui';
-import { Bell, Gamepad2, Trash } from 'lucide-react';
+import { Bell, Cake, Gamepad2, Trash } from 'lucide-react';
 import type { Reminder } from '@/features/reminders/model/reminders.types.ts';
 import { getNextFireDate, getNextFireLabel } from '../utils/nextFire';
+import { formatYearlyDateRu } from '../utils/yearly';
 
 interface RemindersListProps {
   items: Reminder[];
@@ -32,6 +33,13 @@ const DAYS_MAP: Record<number, string> = {
 
 const MAX_SHOWN_SUBSCRIBERS = 3;
 
+/** «7, 3 и 1 дн.» — список интервалов предуведомлений по убыванию */
+const formatOffsetList = (offsets: number[]): string => {
+  const sorted = [...offsets].sort((a, b) => b - a);
+  if (sorted.length === 1) return `${sorted[0]} дн.`;
+  return `${sorted.slice(0, -1).join(', ')} и ${sorted[sorted.length - 1]} дн.`;
+};
+
 const formatFrequency = (item: Reminder): string => {
   switch (item.frequency) {
     case 'once':
@@ -40,6 +48,13 @@ const formatFrequency = (item: Reminder): string => {
       return `Каждый день в ${item.time}`;
     case 'every_other_day':
       return `Через день в ${item.time}`;
+    case 'yearly': {
+      if (!item.date) return '';
+      const notices = item.remindDaysBefore?.length
+        ? ` · заранее за ${formatOffsetList(item.remindDaysBefore)}`
+        : '';
+      return `Каждый год ${formatYearlyDateRu(item.date)} в ${item.time}${notices}`;
+    }
     case 'specific_days':
       return `${item.specificDays
         ?.slice()
@@ -70,11 +85,21 @@ const typeAvatar = (item: Reminder): React.ReactNode =>
     <Avatar size={40} style={{ background: 'var(--vkui--color_background_accent)' }}>
       <Gamepad2 size={20} color="var(--vkui--color_background_contrast)" />
     </Avatar>
+  ) : item.kind === 'birthday' ? (
+    <Avatar size={40} style={{ background: 'var(--vkui--color_background_accent)' }}>
+      <Cake size={20} color="var(--vkui--color_background_contrast)" />
+    </Avatar>
   ) : (
     <Avatar size={40} style={{ background: 'var(--vkui--color_background_secondary_alpha)' }}>
       <Bell size={18} color="var(--vkui--color_icon_secondary)" />
     </Avatar>
   );
+
+const itemTitle = (item: Reminder): string => {
+  if (item.kind === 'steam_release') return item.gameName || item.message;
+  if (item.kind === 'birthday') return `🎂 ${item.personName || item.message}`;
+  return item.message;
+};
 
 export const RemindersList: React.FC<RemindersListProps> = ({
   items,
@@ -138,7 +163,7 @@ export const RemindersList: React.FC<RemindersListProps> = ({
             multiline
             onClick={() => (isSteam ? onView(item) : onEdit(item))}
           >
-            {isSteam ? item.gameName || item.message : item.message}
+            {itemTitle(item)}
           </SimpleCell>
         );
       })}

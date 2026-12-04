@@ -64,4 +64,74 @@ describe('createReminderSchema', () => {
       ).success,
     ).toBe(true);
   });
+
+  it('requires a real date for yearly reminders', () => {
+    expect(createReminderSchema.safeParse(validInput({ frequency: 'yearly' })).success).toBe(false);
+    expect(
+      createReminderSchema.safeParse(validInput({ frequency: 'yearly', date: '2026-02-30' }))
+        .success,
+    ).toBe(false);
+    expect(
+      createReminderSchema.safeParse(
+        validInput({ frequency: 'yearly', date: '2028-02-29', remindDaysBefore: [7, 3, 1] }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('rejects advance notices for non-yearly reminders', () => {
+    expect(createReminderSchema.safeParse(validInput({ remindDaysBefore: [1] })).success).toBe(
+      false,
+    );
+  });
+
+  it('requires a name for birthdays and does not require a message', () => {
+    const birthday = { frequency: 'yearly', date: '1962-05-15', kind: 'birthday' } as const;
+
+    expect(createReminderSchema.safeParse(validInput({ ...birthday })).success).toBe(false);
+    expect(
+      createReminderSchema.safeParse(validInput({ ...birthday, personName: '   ' })).success,
+    ).toBe(false);
+    expect(
+      createReminderSchema.safeParse(
+        validInput({ ...birthday, personName: 'Мама', message: undefined }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('rejects birthdays that are not yearly and birth years that are not in the past', () => {
+    const year = new Date().getFullYear();
+
+    expect(
+      createReminderSchema.safeParse(
+        validInput({ frequency: 'daily', kind: 'birthday', personName: 'Мама' }),
+      ).success,
+    ).toBe(false);
+    expect(
+      createReminderSchema.safeParse(
+        validInput({
+          frequency: 'yearly',
+          date: `${year}-05-15`,
+          kind: 'birthday',
+          personName: 'Мама',
+          birthYear: year,
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      createReminderSchema.safeParse(
+        validInput({
+          frequency: 'yearly',
+          date: `${year - 1}-05-15`,
+          kind: 'birthday',
+          personName: 'Мама',
+          birthYear: year - 1,
+        }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('keeps requiring a non-blank message for regular reminders', () => {
+    expect(createReminderSchema.safeParse(validInput({ message: undefined })).success).toBe(false);
+    expect(createReminderSchema.safeParse(validInput({ message: '   ' })).success).toBe(false);
+  });
 });

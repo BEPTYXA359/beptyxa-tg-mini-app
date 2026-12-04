@@ -95,6 +95,49 @@ describe('getNextFireDate', () => {
 
     expect(result?.toISOString()).toBe('2026-10-25T00:30:00.000Z');
   });
+
+  it('computes the yearly occurrence later this year and rolls over after it passed', () => {
+    const yearly = reminder({ frequency: 'yearly', date: '2020-07-02' });
+
+    expect(getNextFireDate(yearly, new Date('2026-03-08T12:00:00.000Z'))?.toISOString()).toBe(
+      '2026-07-02T09:00:00.000Z',
+    );
+    expect(getNextFireDate(yearly, new Date('2026-07-02T08:59:00.000Z'))?.toISOString()).toBe(
+      '2026-07-02T09:00:00.000Z',
+    );
+    expect(getNextFireDate(yearly, new Date('2026-07-02T09:00:00.000Z'))?.toISOString()).toBe(
+      '2027-07-02T09:00:00.000Z',
+    );
+  });
+
+  it('counts yearly occurrences by the reminder timezone', () => {
+    const yearly = reminder({
+      frequency: 'yearly',
+      date: '2020-01-02',
+      timezone: 'America/New_York',
+    });
+
+    expect(getNextFireDate(yearly, new Date('2027-01-01T12:00:00.000Z'))?.toISOString()).toBe(
+      '2027-01-02T14:00:00.000Z',
+    );
+  });
+
+  it('moves February 29 to February 28 in non-leap years', () => {
+    const leapDay = reminder({ frequency: 'yearly', date: '2000-02-29' });
+
+    expect(getNextFireDate(leapDay, new Date('2027-01-10T12:00:00.000Z'))?.toISOString()).toBe(
+      '2027-02-28T09:00:00.000Z',
+    );
+    expect(getNextFireDate(leapDay, new Date('2028-01-10T12:00:00.000Z'))?.toISOString()).toBe(
+      '2028-02-29T09:00:00.000Z',
+    );
+  });
+
+  it('returns null for a yearly reminder without a date', () => {
+    expect(
+      getNextFireDate(reminder({ frequency: 'yearly' }), new Date('2026-03-08T12:00:00.000Z')),
+    ).toBeNull();
+  });
 });
 
 describe('getNextFireLabel', () => {
@@ -106,5 +149,14 @@ describe('getNextFireLabel', () => {
 
     expect(label).toContain('09:00');
     expect(label).toContain('America/New_York');
+  });
+
+  it('adds the year when a yearly reminder fires in another year', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-30T12:00:00.000Z'));
+
+    const label = getNextFireLabel(reminder({ frequency: 'yearly', date: '2020-01-20' }));
+
+    expect(label).toContain('2027');
   });
 });

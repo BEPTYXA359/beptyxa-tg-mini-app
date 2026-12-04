@@ -1,5 +1,6 @@
 import type { Reminder } from '../model/reminders.types';
 import { getTzParts, isValidTimezone, localDayNumber, wallClockInstant } from './timezone';
+import { parseYearlyDate, resolveYearlyDay } from './yearly';
 
 const WEEKDAY_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const DAY_MS = 86_400_000;
@@ -9,7 +10,7 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 
 type ReminderSchedule = Pick<
   Reminder,
-  'frequency' | 'time' | 'specificDays' | 'createdAt' | 'timezone'
+  'frequency' | 'time' | 'specificDays' | 'createdAt' | 'timezone' | 'date'
 >;
 
 const resolveClockMinutes = (time: string, timezone: string): number | null => {
@@ -39,7 +40,7 @@ const instantForDay = (dayNumber: number, clockMinutes: number, timezone: string
 };
 
 export function getNextFireDate(reminder: ReminderSchedule, now: Date = new Date()): Date | null {
-  const { frequency, time, specificDays, createdAt } = reminder;
+  const { frequency, time, specificDays, createdAt, date: eventDate } = reminder;
 
   if (frequency === 'once') {
     const date = new Date(time);
@@ -88,6 +89,19 @@ export function getNextFireDate(reminder: ReminderSchedule, now: Date = new Date
       return null;
     }
 
+    case 'yearly': {
+      const event = parseYearlyDate(eventDate);
+      if (!event) return null;
+      const thisYear = getTzParts(now, timezone).y;
+      for (const year of [thisYear, thisYear + 1]) {
+        const day = resolveYearlyDay(event.month, event.day, year);
+        const candidateDay = Math.floor(Date.UTC(year, event.month - 1, day) / DAY_MS);
+        const candidate = instantForDay(candidateDay, clockMinutes, timezone);
+        if (candidate > now) return candidate;
+      }
+      return null;
+    }
+
     default:
       return null;
   }
@@ -102,6 +116,8 @@ export function formatNextFire(
   const time = `${pad(parts.h)}:${pad(parts.mi)}`;
   const dayDiff = localDayNumber(date, timezone) - localDayNumber(now, timezone);
   const zoneSuffix = timezone === deviceTimezone ? '' : ` · ${timezone}`;
+  // для дат другого года (ежегодные почти всегда такие) без года непонятно, когда сработает
+  const yearSuffix = parts.y === getTzParts(now, timezone).y ? '' : ` ${parts.y}`;
 
   if (dayDiff === 0) return `сегодня в ${time}${zoneSuffix}`;
   if (dayDiff === 1) return `завтра в ${time}${zoneSuffix}`;
@@ -113,7 +129,7 @@ export function formatNextFire(
     day: 'numeric',
     month: 'short',
     timeZone: timezone,
-  })} в ${time}${zoneSuffix}`;
+  })}${yearSuffix} в ${time}${zoneSuffix}`;
 }
 
 export const getNextFireLabel = (reminder: ReminderSchedule): string | null => {
