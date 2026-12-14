@@ -6,6 +6,7 @@ import {
   Group,
   Header,
   Placeholder,
+  SegmentedControl,
   Slider,
   Spinner,
 } from '@vkontakte/vkui';
@@ -13,6 +14,7 @@ import { useGetConversionSettings } from '@/features/conversion-settings/hooks/u
 import { useUpdateConversionSettings } from '@/features/conversion-settings/hooks/useUpdateConversionSettings';
 import {
   CONVERTER_SOURCE_OPTIONS,
+  STEAM_DISPLAY_MODE_OPTIONS,
   STEAM_PATH_OPTIONS,
   STEAM_REGION_OPTIONS,
   STEAM_TARGET_CURRENCY_FALLBACK,
@@ -94,6 +96,13 @@ export const SteamSettingsPage: React.FC = () => {
       header={<Header>Steam</Header>}
       description="Как считаются цены по ссылкам на игры; у Steam свой источник курса"
     >
+      <FormItem top="Формат ответа">
+        <SegmentedControl
+          value={settings.steam.displayMode ?? 'table'}
+          options={STEAM_DISPLAY_MODE_OPTIONS}
+          onChange={(value) => save({ steam: { displayMode: value } })}
+        />
+      </FormItem>
       <FormItem top="Источник курса">
         <CustomSelect
           value={settings.steam.ratesSource ?? 'openexchangerates'}

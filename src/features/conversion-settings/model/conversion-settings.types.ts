@@ -2,12 +2,15 @@ export type ConverterSource = 'openexchangerates' | 'cbrf' | 'tbank';
 
 export type SteamConversionPath = 'converter' | 'steam' | 'usd_bridge';
 
+export type SteamDisplayMode = 'table' | 'image';
+
 export interface SteamConversionSettings {
   region: string;
   targetCurrency: string;
   path: SteamConversionPath;
   ratesSource: ConverterSource;
   extraPercent: number;
+  displayMode: SteamDisplayMode;
 }
 
 export interface ConversionSettings {
@@ -30,6 +33,11 @@ export const STEAM_PATH_OPTIONS: Array<{ label: string; value: SteamConversionPa
   { label: 'Всё по курсу конвертера (по умолчанию)', value: 'converter' },
   { label: 'Steam → USD → курс конвертера (покупка $)', value: 'usd_bridge' },
   { label: 'Всё по курсу Steam', value: 'steam' },
+];
+
+export const STEAM_DISPLAY_MODE_OPTIONS: Array<{ label: string; value: SteamDisplayMode }> = [
+  { label: 'Таблицы', value: 'table' },
+  { label: 'Карточка', value: 'image' },
 ];
 
 interface SteamRegion {
