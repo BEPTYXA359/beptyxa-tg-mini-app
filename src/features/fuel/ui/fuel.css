@@ -1,0 +1,89 @@
+.fuel-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fuel-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.fuel-loader {
+  display: flex;
+  justify-content: center;
+  padding: 32px;
+}
+
+.fuel-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  container-type: inline-size;
+}
+
+.fuel-table-scroll:focus-visible {
+  outline: 2px solid var(--vkui--color_icon_accent);
+  outline-offset: -2px;
+}
+
+.fuel-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.fuel-table th,
+.fuel-table td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--vkui--color_separator_primary);
+}
+
+.fuel-table th {
+  color: var(--vkui--color_text_secondary);
+  font-weight: 500;
+}
+
+.fuel-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* цены и заголовки сетей — по центру, колонка с видом топлива остаётся слева */
+.fuel-table th:not(:first-child),
+.fuel-table td:not(:first-child) {
+  text-align: center;
+}
+
+.fuel-cell-price {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.fuel-change-date {
+  font-weight: 500;
+}
+
+.fuel-cell-delta {
+  font-size: 10px;
+  font-weight: 400;
+}
+
+/* рост цены — к худшему, поэтому красный; падение — зелёный */
+.fuel-cell-delta--up {
+  color: var(--vkui--color_text_negative);
+}
+
+.fuel-cell-delta--down {
+  color: var(--vkui--color_text_positive);
+}
+
+@container (width < 380px) {
+  .fuel-table th,
+  .fuel-table td {
+    padding: 10px 7px;
+  }
+}
