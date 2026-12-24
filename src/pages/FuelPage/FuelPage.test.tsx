@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -100,10 +100,22 @@ beforeEach(() => {
   apiPut.mockReset();
   apiGet.mockImplementation((url: string) =>
     Promise.resolve({
-      data: url === '/fuel/prices' ? prices : { enabled: false },
+      data:
+        url === '/fuel/prices'
+          ? prices
+          : { enabled: false, pricesDisplayMode: 'table', changesDisplayMode: 'table' },
     }),
   );
-  apiPut.mockResolvedValue({ data: { enabled: true } });
+  apiPut.mockImplementation((_url: string, patch: object) =>
+    Promise.resolve({
+      data: {
+        enabled: false,
+        pricesDisplayMode: 'table',
+        changesDisplayMode: 'table',
+        ...patch,
+      },
+    }),
+  );
 });
 
 describe('FuelPage', () => {
@@ -135,6 +147,103 @@ describe('FuelPage', () => {
     await waitFor(() => expect(apiPut).toHaveBeenCalledWith('/fuel/settings/1', { enabled: true }));
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: 'Сообщать об изменении цен' })).toBeChecked(),
+    );
+  });
+
+  it('сохраняет формат цен, не меняя подписку и формат изменений', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const pricesMode = await screen.findByRole('group', { name: 'Формат цен по команде' });
+    const changesMode = screen.getByRole('group', { name: 'Формат уведомлений об изменениях' });
+    await user.click(within(pricesMode).getByRole('radio', { name: 'Карточка' }));
+
+    await waitFor(() =>
+      expect(apiPut).toHaveBeenCalledWith('/fuel/settings/1', { pricesDisplayMode: 'image' }),
+    );
+    await waitFor(() =>
+      expect(within(pricesMode).getByRole('radio', { name: 'Карточка' })).toBeChecked(),
+    );
+    expect(within(changesMode).getByRole('radio', { name: 'Таблица' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Сообщать об изменении цен' })).not.toBeChecked();
+  });
+
+  it('сохраняет формат изменений независимо от формата цен', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const pricesMode = await screen.findByRole('group', { name: 'Формат цен по команде' });
+    const changesMode = screen.getByRole('group', { name: 'Формат уведомлений об изменениях' });
+    await user.click(within(changesMode).getByRole('radio', { name: 'Карточка' }));
+
+    await waitFor(() =>
+      expect(apiPut).toHaveBeenCalledWith('/fuel/settings/1', { changesDisplayMode: 'image' }),
+    );
+    await waitFor(() =>
+      expect(within(changesMode).getByRole('radio', { name: 'Карточка' })).toBeChecked(),
+    );
+    expect(within(pricesMode).getByRole('radio', { name: 'Таблица' })).toBeChecked();
+  });
+
+  it('восстанавливает разные сохранённые режимы для цен и изменений', async () => {
+    apiGet.mockImplementation((url: string) =>
+      Promise.resolve({
+        data:
+          url === '/fuel/prices'
+            ? prices
+            : { enabled: true, pricesDisplayMode: 'image', changesDisplayMode: 'table' },
+      }),
+    );
+    renderPage();
+
+    const pricesMode = await screen.findByRole('group', { name: 'Формат цен по команде' });
+    const changesMode = screen.getByRole('group', { name: 'Формат уведомлений об изменениях' });
+    expect(within(pricesMode).getByRole('radio', { name: 'Карточка' })).toBeChecked();
+    expect(within(changesMode).getByRole('radio', { name: 'Таблица' })).toBeChecked();
+  });
+
+  it('сразу применяет формат и блокирует настройки до ответа сервера', async () => {
+    const user = userEvent.setup();
+    let resolvePut!: (value: { data: object }) => void;
+    apiPut.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePut = resolve;
+        }),
+    );
+    renderPage();
+
+    const pricesMode = await screen.findByRole('group', { name: 'Формат цен по команде' });
+    const changesMode = screen.getByRole('group', { name: 'Формат уведомлений об изменениях' });
+    await user.click(within(pricesMode).getByRole('radio', { name: 'Карточка' }));
+
+    await waitFor(() =>
+      expect(within(pricesMode).getByRole('radio', { name: 'Карточка' })).toBeChecked(),
+    );
+    expect(screen.getByRole('switch', { name: 'Сообщать об изменении цен' })).toBeDisabled();
+    expect(within(changesMode).getByRole('radio', { name: 'Карточка' })).toBeDisabled();
+
+    await user.click(within(changesMode).getByRole('radio', { name: 'Карточка' }));
+    expect(apiPut).toHaveBeenCalledTimes(1);
+
+    resolvePut({
+      data: { enabled: false, pricesDisplayMode: 'image', changesDisplayMode: 'table' },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Сообщать об изменении цен' })).not.toBeDisabled(),
+    );
+  });
+
+  it('возвращает прежний формат, если сервер не сохранил изменение', async () => {
+    const user = userEvent.setup();
+    apiPut.mockRejectedValue(new Error('Network error'));
+    renderPage();
+
+    const pricesMode = await screen.findByRole('group', { name: 'Формат цен по команде' });
+    await user.click(within(pricesMode).getByRole('radio', { name: 'Карточка' }));
+
+    await waitFor(() =>
+      expect(within(pricesMode).getByRole('radio', { name: 'Таблица' })).toBeChecked(),
     );
   });
 

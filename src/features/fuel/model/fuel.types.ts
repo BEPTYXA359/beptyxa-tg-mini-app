@@ -44,8 +44,17 @@ export interface FuelPrices {
   changeDates: Record<string, string>;
 }
 
+export type FuelDisplayMode = 'table' | 'image';
+
 export interface FuelSettings {
   enabled: boolean;
+  pricesDisplayMode: FuelDisplayMode;
+  changesDisplayMode: FuelDisplayMode;
 }
 
-export type UpdateFuelSettings = FuelSettings;
+export type UpdateFuelSettings = Partial<FuelSettings>;
+
+export const FUEL_DISPLAY_MODE_OPTIONS: Array<{ label: string; value: FuelDisplayMode }> = [
+  { label: 'Таблица', value: 'table' },
+  { label: 'Карточка', value: 'image' },
+];
